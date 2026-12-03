@@ -1,0 +1,9 @@
+*.local.*
+*.local
+.env
+.env.*
+
+# foundry
+out/
+cache/
+broadcast/
