@@ -16,7 +16,6 @@ import {MockERC20} from "solmate/src/test/utils/mocks/MockERC20.sol";
 
 import {EddaHook} from "../src/EddaHook.sol";
 import {EddaBase} from "./EddaBase.sol";
-import {TestRouter} from "./utils/TestRouter.sol";
 
 // fee rule against real swaps, run for both token orders
 abstract contract QuoteTests is EddaBase {
@@ -153,7 +152,7 @@ abstract contract QuoteTests is EddaBase {
         (, uint256 ask) = _targets();
         (uint256 paid1, uint256 got0) = _buy0(sellKey, inv1 / 10);
         assertGt(got0, 0);
-        assertGt(_rel(paid1, got0), ask * 110 / 100);
+        assertGt(_rel(paid1, got0), ask * 104 / 100);
 
         _setQuote(0, 39);
         assertLt(hook.getFee(sellKey, false), 60_000);
@@ -165,7 +164,7 @@ abstract contract QuoteTests is EddaBase {
         assertTrue(_update(UPDATER1, abi.encodePacked(uint8(0), bytes32(_word0(-2000, 0)))));
         vm.warp(vm.getBlockTimestamp() + 1);
         vm.prank(OWNER);
-        hook.setParams(0, 200_000, 5, UPDATER1);
+        hook.setParams(0, 100_000, 5, UPDATER1);
         assertEq(hook.getFee(sellKey, false), hook.MAX_FEE(), "stale until the new updater writes");
 
         assertTrue(_update(UPDATER1, abi.encodePacked(uint8(0), bytes32(_word0(0, 39)))));
@@ -200,9 +199,9 @@ abstract contract QuoteTests is EddaBase {
 
         uint256 snapshot = vm.snapshotState();
         (uint256 paid1, uint256 got0) = _buy0(sellKey, inv1 / 2);
-        assertGt(_rel(paid1, got0), ask * 110 / 100, "a buyer pays far more than the ask");
+        assertGt(_rel(paid1, got0), ask * 104 / 100, "a buyer pays well above the ask");
         (uint256 paid0, uint256 got1) = _sell0(buyKey, inv0 / 2);
-        assertLt(_rel(got1, paid0), bid * 90 / 100, "a seller gets far less than the bid");
+        assertLt(_rel(got1, paid0), bid * 96 / 100, "a seller gets well below the bid");
         vm.revertToState(snapshot);
 
         // keeper puts the price back, quote is as before
@@ -217,47 +216,9 @@ abstract contract QuoteTests is EddaBase {
         assertGe(_rel(got1, paid0), bid * BUY_SLACK / 100_000);
     }
 
-    // fee floor applies to that caller only and never lowers the fee
-    function test_callerFee_floorsTheFeeOfThatCallerOnly() public {
-        uint256 snapshot = vm.snapshotState();
-        (, uint256 baseline) = _buy0(sellKey, inv1 / 2);
-        vm.revertToState(snapshot);
-
-        // a floor below the computed fee changes nothing
-        uint24 fee = hook.getFee(sellKey, false);
-        vm.prank(OWNER);
-        hook.setCallerFee(address(router), fee - 1);
-        snapshot = vm.snapshotState();
-        (, uint256 got0) = _buy0(sellKey, inv1 / 2);
-        assertEq(got0, baseline, "floor below the fee");
-        vm.revertToState(snapshot);
-
-        // at the cap this router pays 20 %, another contract still gets the quote
-        uint24 max = hook.MAX_FEE();
-        vm.prank(OWNER);
-        hook.setCallerFee(address(router), max);
-        snapshot = vm.snapshotState();
-        (, got0) = _buy0(sellKey, inv1 / 2);
-        assertLt(got0, baseline * 90 / 100, "floor at the cap");
-        vm.revertToState(snapshot);
-
-        TestRouter other = new TestRouter(manager);
-        vm.startPrank(TAKER);
-        token.approve(address(other), type(uint256).max);
-        usd.approve(address(other), type(uint256).max);
-        BalanceDelta delta =
-            other.swap(sellKey, SwapParams(false, -int256(uint256(inv1 / 2)), TickMath.MAX_SQRT_PRICE - 1));
-        vm.stopPrank();
-        assertEq(uint256(uint128(delta.amount0())), baseline, "other caller");
-    }
-
-    // fee doesn't read tx context: same caller + same state = same fee, whoever signed, any gas price
-    // a floor on the signer does nothing
+    // fee doesn't read tx context: same state = same fee, whoever signed, any gas price
     function testFuzz_swap_ignoresOriginAndGasPrice(address origin, uint64 gasPrice) public {
         address signer = address(0x5161E5);
-        uint24 max = hook.MAX_FEE();
-        vm.prank(OWNER);
-        hook.setCallerFee(signer, max);
         SwapParams memory p = SwapParams(false, -int256(uint256(inv1 / 2)), TickMath.MAX_SQRT_PRICE - 1);
 
         uint256 snapshot = vm.snapshotState();

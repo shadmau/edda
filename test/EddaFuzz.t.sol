@@ -80,7 +80,8 @@ abstract contract FuzzTests is EddaBase {
         s.spacingIndex = spacingIndex % 3;
         s.mid1 = bound(int256(mid1), -300, 300);
         s.spread1 = bound(uint256(spread1), 0, 500);
-        s.park = bound(uint256(park), 2, 1500);
+        // parked up to ~7 % away, quote then moves up to 2 %: still inside what the fee cap covers
+        s.park = bound(uint256(park), 2, 700);
         s.sellSide = sellSide;
         s.preTrade = preTrade;
         s.mid2 = bound(int256(mid2), -2000, 2000);
@@ -112,7 +113,7 @@ abstract contract FuzzTests is EddaBase {
         s.spacingIndex = spacingIndex % 3;
         s.mid1 = bound(int256(mid1), -300, 300);
         s.spread1 = bound(uint256(spread1), 0, 500);
-        s.park = bound(uint256(park), 2, 1500);
+        s.park = bound(uint256(park), 2, 700);
         s.sellSide = sellSide;
         s.preTrade = preTrade;
         (s.mid2, s.spread2) = (s.mid1, s.spread1); // quote stays put

@@ -73,12 +73,8 @@ contract EddaHook {
     /// @notice Contracts allowed to add liquidity and to create pools on this hook.
     mapping(address => bool) public liquidityManagers;
 
-    /// @notice Fee floor, in pips, for swaps that `caller` sends to the PoolManager; 0 = none.
-    /// @dev Never a discount. Fee to reduce toxic flow.
-    mapping(address caller => uint24 fee) public callerFee;
-
-    /// @notice Fee cap, fixed at 20 %.
-    uint24 public constant MAX_FEE = 200_000;
+    /// @notice Fee cap, fixed at 10 %.
+    uint24 public constant MAX_FEE = 100_000;
 
     uint256 private constant DATA_BITS = 224;
     uint256 private constant DATA_MASK = (1 << DATA_BITS) - 1;
@@ -96,7 +92,6 @@ contract EddaHook {
     event FeedSet(Currency indexed currency0, Currency indexed currency1, Feed feed);
     event Rebased(bytes32 indexed pairKey, uint160 sqrtBaseX96);
     event LiquidityManagerSet(address indexed manager, bool allowed);
-    event CallerFeeSet(address indexed caller, uint24 fee);
 
     error NotPoolManager();
     error NotOwner();
@@ -200,19 +195,17 @@ contract EddaHook {
 
     /// @dev Reads only the pool price, the block time and this contract's storage.
     ///      No external calls besides the PoolManager, no tx.origin, gas price or hookData.
-    function beforeSwap(address sender, PoolKey calldata key, SwapParams calldata p, bytes calldata)
+    function beforeSwap(address, PoolKey calldata key, SwapParams calldata p, bytes calldata)
         external
         view
         onlyPoolManager
         returns (bytes4, BeforeSwapDelta, uint24)
     {
         uint24 fee = _fee(key, p.zeroForOne);
-        uint24 floor = callerFee[sender];
-        if (floor > fee) fee = floor;
         return (IHooks.beforeSwap.selector, BeforeSwapDeltaLibrary.ZERO_DELTA, fee | LPFeeLibrary.OVERRIDE_FEE_FLAG);
     }
 
-    /// @notice LP fee of a swap in this direction right now, before any `callerFee`.
+    /// @notice LP fee of a swap in this direction right now.
     function getFee(PoolKey calldata key, bool zeroForOne) external view returns (uint24) {
         return _fee(key, zeroForOne);
     }
@@ -295,13 +288,6 @@ contract EddaHook {
     function setLiquidityManager(address manager, bool allowed) external onlyOwner {
         liquidityManagers[manager] = allowed;
         emit LiquidityManagerSet(manager, allowed);
-    }
-
-    /// @notice Sets the fee floor for swaps from `caller`; 0 removes it.
-    function setCallerFee(address caller, uint24 fee) external onlyOwner {
-        if (fee > MAX_FEE) revert BadParams();
-        callerFee[caller] = fee;
-        emit CallerFeeSet(caller, fee);
     }
 
     function transferOwnership(address newOwner) external onlyOwner {

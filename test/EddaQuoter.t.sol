@@ -42,7 +42,7 @@ contract EddaQuoterTest is EddaBase {
         (uint256 fresh,) = quoter.quoteExactInputSingle(IV4Quoter.QuoteExactSingleParams(sellKey, false, inv1 / 2, ""));
         vm.warp(vm.getBlockTimestamp() + 60);
         (uint256 stale,) = quoter.quoteExactInputSingle(IV4Quoter.QuoteExactSingleParams(sellKey, false, inv1 / 2, ""));
-        assertLt(stale, fresh * 90 / 100, "stale quote is clearly worse, not a revert");
+        assertLt(stale, fresh * 96 / 100, "stale quote is clearly worse, not a revert");
         assertGt(stale, 0);
     }
 }

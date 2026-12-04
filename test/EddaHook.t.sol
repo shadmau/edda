@@ -120,7 +120,7 @@ contract EddaHookTest is EddaBase {
     // an update with the top 32 bits zero starts with index, 0, 0, 0
     // no hook function may have a selector like that, or the update would hit it
     function test_update_cannotHitAFunctionSelector() public view {
-        bytes4[23] memory selectors = [
+        bytes4[21] memory selectors = [
             hook.rebase.selector,
             hook.beforeInitialize.selector,
             hook.beforeAddLiquidity.selector,
@@ -135,8 +135,6 @@ contract EddaHookTest is EddaBase {
             hook.pairKey.selector,
             hook.getWord.selector,
             hook.getFeed.selector,
-            hook.callerFee.selector,
-            hook.setCallerFee.selector,
             hook.getHookPermissions.selector,
             hook.owner.selector,
             hook.pendingOwner.selector,
@@ -206,7 +204,7 @@ contract EddaHookTest is EddaBase {
         hook.rebase(keys, bases, "");
 
         vm.prank(OWNER);
-        hook.setParams(0, 200_000, 5, UPDATER1); // updater 1 takes over
+        hook.setParams(0, 100_000, 5, UPDATER1); // updater 1 takes over
         vm.prank(UPDATER0);
         vm.expectRevert(EddaHook.NotUpdater.selector);
         hook.rebase(keys, bases, "");
@@ -262,9 +260,9 @@ contract EddaHookTest is EddaBase {
 
         vm.startPrank(OWNER);
         vm.expectRevert(EddaHook.BadParams.selector);
-        hook.setParams(200_001, 0, 0, UPDATER1);
+        hook.setParams(100_001, 0, 0, UPDATER1);
         vm.expectRevert(EddaHook.BadParams.selector);
-        hook.setParams(0, 200_001, 0, UPDATER1);
+        hook.setParams(0, 100_001, 0, UPDATER1);
         EddaHook.Feed memory bad = _feed(sqrtBase);
         bad.shift = 201;
         vm.expectRevert(EddaHook.BadFeed.selector);
@@ -281,29 +279,11 @@ contract EddaHookTest is EddaBase {
         assertLt(hook.getFee(sellKey, false), hook.MAX_FEE());
         vm.warp(vm.getBlockTimestamp() + 3);
         vm.prank(OWNER);
-        hook.setParams(0, 200_000, 5, address(0));
+        hook.setParams(0, 100_000, 5, address(0));
         assertEq(hook.getFee(sellKey, false), hook.MAX_FEE());
         assertEq(hook.getFee(buyKey, true), hook.MAX_FEE());
         (,,, bool live) = hook.targets(c0, c1);
         assertFalse(live);
-    }
-
-    function test_setCallerFee_onlyOwnerAndCapped() public {
-        uint24 max = hook.MAX_FEE();
-        vm.prank(STRANGER);
-        vm.expectRevert(EddaHook.NotOwner.selector);
-        hook.setCallerFee(STRANGER, 1);
-
-        vm.startPrank(OWNER);
-        vm.expectRevert(EddaHook.BadParams.selector);
-        hook.setCallerFee(STRANGER, max + 1);
-        vm.expectEmit(address(hook));
-        emit EddaHook.CallerFeeSet(STRANGER, max);
-        hook.setCallerFee(STRANGER, max);
-        assertEq(hook.callerFee(STRANGER), max);
-        hook.setCallerFee(STRANGER, 0);
-        vm.stopPrank();
-        assertEq(hook.callerFee(STRANGER), 0);
     }
 
     // address EddaDeployer gives the hook for a salt

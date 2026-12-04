@@ -78,22 +78,22 @@ contract EddaLiquidityTest is EddaBase {
     // a keeper can't put funds where the fee cap no longer covers them
     function test_rebalance_refusesRangeOutsideTheProtectedZone() public {
         EddaLiquidity.Move memory move = _sellMove(inv0);
-        move.tickLower = baseTick - 2500; // ~22 % below the ask
+        move.tickLower = baseTick - 1300; // ~12 % below the ask
         move.tickUpper = move.tickLower + 1;
         vm.prank(KEEPER);
         vm.expectRevert();
         liq.rebalance(_one(move));
 
         move = _buyMove(inv1);
-        move.tickUpper = ((baseTick + 2500) / 2) * 2;
+        move.tickUpper = ((baseTick + 1300) / 2) * 2;
         move.tickLower = move.tickUpper - 2;
         vm.prank(KEEPER);
         vm.expectRevert();
         liq.rebalance(_one(move));
 
-        // 19 % is still fine
+        // 9 % is still fine
         move = _sellMove(inv0);
-        move.tickLower = baseTick - 2100;
+        move.tickLower = baseTick - 950;
         move.tickUpper = move.tickLower + 1;
         vm.prank(KEEPER);
         liq.rebalance(_one(move));
