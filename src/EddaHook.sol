@@ -25,7 +25,8 @@ interface IEddaDeployer {
 ///         ask on-chain; `beforeSwap` returns the LP fee that makes the pool price after fee equal to that quote.
 /// @dev Fee override only, no delta flags; the fee is capped at `MAX_FEE`.
 ///      Liquidity stays in v4 positions. The pool price is where it is parked, not the quote.
-///      Example: pool price 100, bid 99.5. A seller pays a 0.5 % fee and receives 99.5.
+///      Example: bid 99.50, liquidity parked at 100.00. The hook returns a 0.5 % fee and a seller receives
+///      99.50, exactly the bid: the fee is the gap between the parked price and the quote, not a cost on top.
 ///      Liquidity to sell sits below the ask and liquidity to buy sits above the bid.
 ///      A new quote is one storage write for up to 9 pairs, about 27k gas per transaction, so the quote
 ///      can stay on the market price. Without the hook it would mean removing and re-adding liquidity in
