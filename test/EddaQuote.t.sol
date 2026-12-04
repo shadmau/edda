@@ -14,12 +14,12 @@ import {PoolKey} from "v4-core/src/types/PoolKey.sol";
 import {SwapParams} from "v4-core/src/types/PoolOperation.sol";
 import {MockERC20} from "solmate/src/test/utils/mocks/MockERC20.sol";
 
-import {FadeHook} from "../src/FadeHook.sol";
-import {FadeBase} from "./FadeBase.sol";
+import {EddaHook} from "../src/EddaHook.sol";
+import {EddaBase} from "./EddaBase.sol";
 import {TestRouter} from "./utils/TestRouter.sol";
 
 // fee rule against real swaps, run for both token orders
-abstract contract QuoteTests is FadeBase {
+abstract contract QuoteTests is EddaBase {
     using PoolIdLibrary for PoolKey;
     using StateLibrary for IPoolManager;
 
@@ -177,7 +177,7 @@ abstract contract QuoteTests is FadeBase {
         assertTrue(_update(UPDATER0, abi.encodePacked(uint8(0), bytes32(_word0(-2000, 0)))));
         assertEq(hook.getFee(sellKey, false), fee);
         vm.prank(UPDATER0);
-        vm.expectRevert(FadeHook.NotUpdater.selector);
+        vm.expectRevert(EddaHook.NotUpdater.selector);
         hook.rebase(new bytes32[](0), new uint160[](0), "");
     }
 

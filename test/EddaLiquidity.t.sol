@@ -14,11 +14,11 @@ import {PoolKey} from "v4-core/src/types/PoolKey.sol";
 import {SwapParams} from "v4-core/src/types/PoolOperation.sol";
 import {FixedPointMathLib} from "solmate/src/utils/FixedPointMathLib.sol";
 
-import {FadeLiquidity} from "../src/FadeLiquidity.sol";
-import {FadeBase} from "./FadeBase.sol";
+import {EddaLiquidity} from "../src/EddaLiquidity.sol";
+import {EddaBase} from "./EddaBase.sol";
 
 // liquidity manager: place, refill, shift between pools, emergency pull
-contract FadeLiquidityTest is FadeBase {
+contract EddaLiquidityTest is EddaBase {
     using PoolIdLibrary for PoolKey;
     using StateLibrary for IPoolManager;
 
@@ -26,8 +26,8 @@ contract FadeLiquidityTest is FadeBase {
         return true;
     }
 
-    function _one(FadeLiquidity.Move memory move) private pure returns (FadeLiquidity.Move[] memory moves) {
-        moves = new FadeLiquidity.Move[](1);
+    function _one(EddaLiquidity.Move memory move) private pure returns (EddaLiquidity.Move[] memory moves) {
+        moves = new EddaLiquidity.Move[](1);
         moves[0] = move;
     }
 
@@ -37,19 +37,19 @@ contract FadeLiquidityTest is FadeBase {
 
     function test_access() public {
         vm.prank(STRANGER);
-        vm.expectRevert(FadeLiquidity.NotKeeper.selector);
+        vm.expectRevert(EddaLiquidity.NotKeeper.selector);
         liq.rebalance(_one(_sellMove(inv0)));
 
         vm.startPrank(KEEPER);
-        vm.expectRevert(FadeLiquidity.NotOwner.selector);
+        vm.expectRevert(EddaLiquidity.NotOwner.selector);
         liq.withdraw(c0, KEEPER, 1);
-        vm.expectRevert(FadeLiquidity.NotOwner.selector);
+        vm.expectRevert(EddaLiquidity.NotOwner.selector);
         liq.modifyPermanent(SELL_POOL, -887272, 887272, 1e6);
-        vm.expectRevert(FadeLiquidity.NotOwner.selector);
+        vm.expectRevert(EddaLiquidity.NotOwner.selector);
         liq.setKeeper(KEEPER, true);
-        vm.expectRevert(FadeLiquidity.NotOwner.selector);
+        vm.expectRevert(EddaLiquidity.NotOwner.selector);
         liq.setEmergency(KEEPER);
-        vm.expectRevert(FadeLiquidity.NotOwner.selector);
+        vm.expectRevert(EddaLiquidity.NotOwner.selector);
         liq.addPool(sellKey, 0);
         vm.stopPrank();
 
@@ -59,10 +59,10 @@ contract FadeLiquidityTest is FadeBase {
 
     function test_addPool_checksHookAndDuplicates() public {
         vm.startPrank(OWNER);
-        vm.expectRevert(FadeLiquidity.PoolExists.selector);
+        vm.expectRevert(EddaLiquidity.PoolExists.selector);
         liq.addPool(sellKey, 0);
         PoolKey memory foreign = PoolKey(c0, c1, 3000, 60, IHooks(address(0)));
-        vm.expectRevert(FadeLiquidity.WrongHook.selector);
+        vm.expectRevert(EddaLiquidity.WrongHook.selector);
         liq.addPool(foreign, 0);
         vm.stopPrank();
         assertEq(liq.poolCount(), 2);
@@ -77,7 +77,7 @@ contract FadeLiquidityTest is FadeBase {
 
     // a keeper can't put funds where the fee cap no longer covers them
     function test_rebalance_refusesRangeOutsideTheProtectedZone() public {
-        FadeLiquidity.Move memory move = _sellMove(inv0);
+        EddaLiquidity.Move memory move = _sellMove(inv0);
         move.tickLower = baseTick - 2500; // ~22 % below the ask
         move.tickUpper = move.tickLower + 1;
         vm.prank(KEEPER);
@@ -128,7 +128,7 @@ contract FadeLiquidityTest is FadeBase {
         vm.stopPrank();
         assertEq(_balance(c1, address(liq)), 0);
 
-        FadeLiquidity.Move[] memory moves = new FadeLiquidity.Move[](2);
+        EddaLiquidity.Move[] memory moves = new EddaLiquidity.Move[](2);
         moves[0] = _sellMove(inv0);
         moves[1] = _buyMove(inv1 + uint128(paid1) - 10);
         uint128 before = _activeLiquidity(buyKey);
@@ -140,7 +140,7 @@ contract FadeLiquidityTest is FadeBase {
 
     function test_rebalance_zeroAmountsOnlyRemove() public {
         uint256 free0 = _balance(c0, address(liq));
-        FadeLiquidity.Move memory move = _sellMove(0);
+        EddaLiquidity.Move memory move = _sellMove(0);
         vm.prank(KEEPER);
         liq.rebalance(_one(move));
         assertEq(_activeLiquidity(sellKey), 0);
@@ -151,8 +151,8 @@ contract FadeLiquidityTest is FadeBase {
     // pulls everything in a snapshot to measure it
     function _totalValue(PoolKey memory key, uint32 pool, uint128 permanentLiquidity) private returns (uint256 value) {
         uint256 snapshot = vm.snapshotState();
-        FadeLiquidity.Move[] memory moves = new FadeLiquidity.Move[](1);
-        moves[0] = FadeLiquidity.Move(pool, 0, 0, 0, 0);
+        EddaLiquidity.Move[] memory moves = new EddaLiquidity.Move[](1);
+        moves[0] = EddaLiquidity.Move(pool, 0, 0, 0, 0);
         vm.startPrank(OWNER);
         liq.rebalance(moves);
         if (permanentLiquidity != 0) {
@@ -199,7 +199,7 @@ contract FadeLiquidityTest is FadeBase {
         int24 x = sellLower - 1;
         int24 lower = x - (((x % 256) + 256) % 256);
         vm.prank(KEEPER);
-        liq.rebalance(_one(FadeLiquidity.Move(SELL_POOL, lower, lower + 1, inv0, 0)));
+        liq.rebalance(_one(EddaLiquidity.Move(SELL_POOL, lower, lower + 1, inv0, 0)));
         (, int24 tick,,) = manager.getSlot0(sellKey.toId());
         assertEq(tick, lower);
         (,, uint128 liquidity) = liq.activeRange(sellKey.toId());
@@ -214,7 +214,7 @@ contract FadeLiquidityTest is FadeBase {
         address[3] memory others = [STRANGER, KEEPER, OWNER];
         for (uint256 i; i < 3; ++i) {
             vm.prank(others[i]);
-            vm.expectRevert(FadeLiquidity.NotEmergency.selector);
+            vm.expectRevert(EddaLiquidity.NotEmergency.selector);
             liq.pull(all);
         }
         vm.prank(EMERGENCY);
@@ -227,7 +227,7 @@ contract FadeLiquidityTest is FadeBase {
         liq.setEmergency(address(0));
         _place();
         vm.prank(EMERGENCY);
-        vm.expectRevert(FadeLiquidity.NotEmergency.selector);
+        vm.expectRevert(EddaLiquidity.NotEmergency.selector);
         liq.pull(all);
     }
 
@@ -292,8 +292,8 @@ contract FadeLiquidityTest is FadeBase {
         vm.stopPrank();
         vm.deal(address(liq), 10 ether);
 
-        FadeLiquidity.Move memory move =
-            FadeLiquidity.Move({pool: pool, tickLower: lower, tickUpper: lower + 1, amount0: 1 ether, amount1: 0});
+        EddaLiquidity.Move memory move =
+            EddaLiquidity.Move({pool: pool, tickLower: lower, tickUpper: lower + 1, amount0: 1 ether, amount1: 0});
         vm.prank(KEEPER);
         liq.rebalance(_one(move));
         assertApproxEqAbs(address(liq).balance, 9 ether, 2);

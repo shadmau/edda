@@ -13,14 +13,14 @@ import {PoolId, PoolIdLibrary} from "v4-core/src/types/PoolId.sol";
 import {PoolKey} from "v4-core/src/types/PoolKey.sol";
 import {ModifyLiquidityParams, SwapParams} from "v4-core/src/types/PoolOperation.sol";
 
-import {FadeMath} from "./FadeMath.sol";
+import {EddaMath} from "./EddaMath.sol";
 
 /// @notice The deployer hands the hook its chain-specific parameters through this callback.
-interface IFadeDeployer {
+interface IEddaDeployer {
     function parameters() external view returns (IPoolManager poolManager, address owner);
 }
 
-/// @title FadeHook
+/// @title EddaHook
 /// @notice Low-gas quoting hook for pools with a single liquidity provider. The operator posts a bid and an
 ///         ask on-chain; `beforeSwap` returns the LP fee that makes the pool price after fee equal to that quote.
 /// @dev Fee override only, no delta flags; the fee is capped at `MAX_FEE`.
@@ -35,7 +35,7 @@ interface IFadeDeployer {
 ///      the hook reads the bank of `params.updater`. An update is raw calldata, `[1 byte word index]
 ///      [32 byte word]` repeated. The top 32 bits of a word hold the time it was written. Word 0 is the
 ///      heartbeat: once it is older than `maxAge`, every pool is stale.
-contract FadeHook {
+contract EddaHook {
     using PoolIdLibrary for PoolKey;
     using StateLibrary for IPoolManager;
 
@@ -85,7 +85,7 @@ contract FadeHook {
     /// @dev 0.1 bp in 1e18 fixed point.
     uint256 private constant STEP = 1e13;
     /// @dev Mid at index 0.
-    uint256 private constant MID_FLOOR = FadeMath.ONE - 8192 * STEP;
+    uint256 private constant MID_FLOOR = EddaMath.ONE - 8192 * STEP;
     bytes32 private constant ACTIVE_SALT = bytes32(0);
 
     IPoolManager public immutable poolManager;
@@ -110,7 +110,7 @@ contract FadeHook {
     /// @dev No constructor arguments, so the CREATE2 address is the same on every chain.
     constructor() {
         Hooks.validateHookPermissions(IHooks(address(this)), getHookPermissions());
-        (IPoolManager poolManager_, address owner_) = IFadeDeployer(msg.sender).parameters();
+        (IPoolManager poolManager_, address owner_) = IEddaDeployer(msg.sender).parameters();
         poolManager = poolManager_;
         owner = owner_;
         emit OwnershipTransferred(address(0), owner_);
@@ -240,12 +240,12 @@ contract FadeHook {
         uint256 needed;
         if (zeroForOne) {
             // Taker sells currency0: gets at most `bid`.
-            uint256 r = FadeMath.ratio(sqrtPriceX96, feed.sqrtBaseX96, true);
-            if (r > bid) needed = _divUp((r - bid) * FadeMath.PIPS, r);
+            uint256 r = EddaMath.ratio(sqrtPriceX96, feed.sqrtBaseX96, true);
+            if (r > bid) needed = _divUp((r - bid) * EddaMath.PIPS, r);
         } else {
             // Taker buys currency0: pays at least `ask`.
-            uint256 r = FadeMath.ratio(sqrtPriceX96, feed.sqrtBaseX96, false);
-            if (r < ask) needed = _divUp((ask - r) * FadeMath.PIPS, ask);
+            uint256 r = EddaMath.ratio(sqrtPriceX96, feed.sqrtBaseX96, false);
+            if (r < ask) needed = _divUp((ask - r) * EddaMath.PIPS, ask);
         }
 
         uint256 fee = needed > p.minFee ? needed : p.minFee;
@@ -265,8 +265,8 @@ contract FadeHook {
         uint256 mid = MID_FLOOR + (field & 0x3fff) * STEP;
         uint256 half = ((field >> 14) & 0x3ff) * STEP;
         // Ask rounds up, bid rounds down: both towards a higher fee.
-        ask = _divUp(mid * (FadeMath.ONE + half), FadeMath.ONE);
-        bid = mid * (FadeMath.ONE - half) / FadeMath.ONE;
+        ask = _divUp(mid * (EddaMath.ONE + half), EddaMath.ONE);
+        bid = mid * (EddaMath.ONE - half) / EddaMath.ONE;
     }
 
     function _divUp(uint256 a, uint256 b) private pure returns (uint256) {

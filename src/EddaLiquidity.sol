@@ -13,16 +13,16 @@ import {ModifyLiquidityParams, SwapParams} from "v4-core/src/types/PoolOperation
 import {SafeCallback} from "v4-periphery/src/base/SafeCallback.sol";
 import {LiquidityAmounts} from "v4-periphery/src/libraries/LiquidityAmounts.sol";
 
-import {FadeHook} from "./FadeHook.sol";
-import {FadeMath} from "./FadeMath.sol";
+import {EddaHook} from "./EddaHook.sol";
+import {EddaMath} from "./EddaMath.sol";
 
-/// @title FadeLiquidity
-/// @notice Holds the funds and the v4 positions for the pools quoted by FadeHook.
+/// @title EddaLiquidity
+/// @notice Holds the funds and the v4 positions for the pools quoted by EddaHook.
 /// @dev Per pool one active position and an optional permanent one that `pull` leaves in place.
 ///      - owner: withdraws funds, adds pools, sets keepers and permanent positions.
 ///      - keeper: moves funds between this contract and active positions; cannot withdraw.
 ///      - emergency: pulls active positions back into this contract.
-contract FadeLiquidity is SafeCallback {
+contract EddaLiquidity is SafeCallback {
     using PoolIdLibrary for PoolKey;
     using StateLibrary for IPoolManager;
     using TransientStateLibrary for IPoolManager;
@@ -51,7 +51,7 @@ contract FadeLiquidity is SafeCallback {
     uint8 private constant OP_PULL = 1;
     uint8 private constant OP_PERMANENT = 2;
 
-    FadeHook public immutable hook;
+    EddaHook public immutable hook;
 
     address public owner;
     address public pendingOwner;
@@ -80,7 +80,7 @@ contract FadeLiquidity is SafeCallback {
     error UnsafeRange();
     error NoFeed();
 
-    constructor(IPoolManager poolManager_, FadeHook hook_, address owner_) SafeCallback(poolManager_) {
+    constructor(IPoolManager poolManager_, EddaHook hook_, address owner_) SafeCallback(poolManager_) {
         hook = hook_;
         owner = owner_;
         emit OwnershipTransferred(address(0), owner_);
@@ -282,9 +282,9 @@ contract FadeLiquidity is SafeCallback {
     function _checkSafe(PoolKey memory key, uint160 sqrtLower, uint160 sqrtUpper) private view {
         (uint160 sqrtBaseX96, uint256 bid, uint256 ask,) = hook.targets(key.currency0, key.currency1);
         if (sqrtBaseX96 == 0) revert NoFeed();
-        uint256 keep = FadeMath.PIPS - hook.MAX_FEE();
-        if (FadeMath.ratio(sqrtLower, sqrtBaseX96, false) * FadeMath.PIPS < ask * keep) revert UnsafeRange();
-        if (FadeMath.ratio(sqrtUpper, sqrtBaseX96, true) * keep > bid * FadeMath.PIPS) revert UnsafeRange();
+        uint256 keep = EddaMath.PIPS - hook.MAX_FEE();
+        if (EddaMath.ratio(sqrtLower, sqrtBaseX96, false) * EddaMath.PIPS < ask * keep) revert UnsafeRange();
+        if (EddaMath.ratio(sqrtUpper, sqrtBaseX96, true) * keep > bid * EddaMath.PIPS) revert UnsafeRange();
     }
 
     /// @dev Pays or takes what is open with the PoolManager in `currency`.

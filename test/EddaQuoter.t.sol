@@ -6,10 +6,10 @@ import {BalanceDelta} from "v4-core/src/types/BalanceDelta.sol";
 import {IV4Quoter} from "v4-periphery/src/interfaces/IV4Quoter.sol";
 import {V4Quoter} from "v4-periphery/src/lens/V4Quoter.sol";
 
-import {FadeBase} from "./FadeBase.sol";
+import {EddaBase} from "./EddaBase.sol";
 
 // Uniswap's quoter must return what the swap then delivers
-contract FadeQuoterTest is FadeBase {
+contract EddaQuoterTest is EddaBase {
     V4Quoter internal quoter;
 
     function _tokenIsCurrency0() internal pure override returns (bool) {

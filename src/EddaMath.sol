@@ -2,7 +2,7 @@
 pragma solidity 0.8.26;
 
 /// @notice Fixed-point helpers shared by the hook and the liquidity contract.
-library FadeMath {
+library EddaMath {
     uint256 internal constant ONE = 1e18;
 
     /// @dev Fees are in hundredths of a bip (see Uniswap v4).

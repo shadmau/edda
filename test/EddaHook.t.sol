@@ -9,12 +9,12 @@ import {Currency} from "v4-core/src/types/Currency.sol";
 import {PoolKey} from "v4-core/src/types/PoolKey.sol";
 import {ModifyLiquidityParams} from "v4-core/src/types/PoolOperation.sol";
 
-import {FadeDeployer} from "../src/FadeDeployer.sol";
-import {FadeHook} from "../src/FadeHook.sol";
-import {FadeBase} from "./FadeBase.sol";
+import {EddaDeployer} from "../src/EddaDeployer.sol";
+import {EddaHook} from "../src/EddaHook.sol";
+import {EddaBase} from "./EddaBase.sol";
 
 // price words, updates, access, deployment
-contract FadeHookTest is FadeBase {
+contract EddaHookTest is EddaBase {
     uint256 private constant DATA_MASK = (uint256(1) << 224) - 1;
 
     function _tokenIsCurrency0() internal pure override returns (bool) {
@@ -100,7 +100,7 @@ contract FadeHookTest is FadeBase {
             before[i] = vm.load(address(hook), bytes32(i));
         }
         assertEq(address(uint160(uint256(before[1]))), OWNER, "owner in slot 1");
-        FadeHook.Feed memory feedBefore = hook.getFeed(c0, c1);
+        EddaHook.Feed memory feedBefore = hook.getFeed(c0, c1);
 
         bytes memory payload;
         for (uint256 i; i < 256; ++i) {
@@ -202,18 +202,18 @@ contract FadeHookTest is FadeBase {
         uint160[] memory bases = new uint160[](1);
         bases[0] = sqrtBase;
         vm.prank(STRANGER);
-        vm.expectRevert(FadeHook.NotUpdater.selector);
+        vm.expectRevert(EddaHook.NotUpdater.selector);
         hook.rebase(keys, bases, "");
 
         vm.prank(OWNER);
         hook.setParams(0, 200_000, 5, UPDATER1); // updater 1 takes over
         vm.prank(UPDATER0);
-        vm.expectRevert(FadeHook.NotUpdater.selector);
+        vm.expectRevert(EddaHook.NotUpdater.selector);
         hook.rebase(keys, bases, "");
 
         keys[0] = bytes32(uint256(1));
         vm.prank(UPDATER1);
-        vm.expectRevert(FadeHook.BadFeed.selector);
+        vm.expectRevert(EddaHook.BadFeed.selector);
         hook.rebase(keys, bases, "");
     }
 
@@ -242,32 +242,32 @@ contract FadeHookTest is FadeBase {
     }
 
     function test_callbacks_onlyPoolManager() public {
-        vm.expectRevert(FadeHook.NotPoolManager.selector);
+        vm.expectRevert(EddaHook.NotPoolManager.selector);
         hook.beforeInitialize(OWNER, sellKey, sqrtBase);
-        vm.expectRevert(FadeHook.NotPoolManager.selector);
+        vm.expectRevert(EddaHook.NotPoolManager.selector);
         hook.beforeAddLiquidity(address(liq), sellKey, ModifyLiquidityParams(0, 1, 1, 0), "");
     }
 
     function test_config_onlyOwner() public {
         vm.startPrank(STRANGER);
-        vm.expectRevert(FadeHook.NotOwner.selector);
+        vm.expectRevert(EddaHook.NotOwner.selector);
         hook.setParams(0, 0, 0, UPDATER1);
-        vm.expectRevert(FadeHook.NotOwner.selector);
+        vm.expectRevert(EddaHook.NotOwner.selector);
         hook.setFeed(c0, c1, _feed(sqrtBase));
-        vm.expectRevert(FadeHook.NotOwner.selector);
+        vm.expectRevert(EddaHook.NotOwner.selector);
         hook.setLiquidityManager(STRANGER, true);
-        vm.expectRevert(FadeHook.NotOwner.selector);
+        vm.expectRevert(EddaHook.NotOwner.selector);
         hook.transferOwnership(STRANGER);
         vm.stopPrank();
 
         vm.startPrank(OWNER);
-        vm.expectRevert(FadeHook.BadParams.selector);
+        vm.expectRevert(EddaHook.BadParams.selector);
         hook.setParams(200_001, 0, 0, UPDATER1);
-        vm.expectRevert(FadeHook.BadParams.selector);
+        vm.expectRevert(EddaHook.BadParams.selector);
         hook.setParams(0, 200_001, 0, UPDATER1);
-        FadeHook.Feed memory bad = _feed(sqrtBase);
+        EddaHook.Feed memory bad = _feed(sqrtBase);
         bad.shift = 201;
-        vm.expectRevert(FadeHook.BadFeed.selector);
+        vm.expectRevert(EddaHook.BadFeed.selector);
         hook.setFeed(c0, c1, bad);
         hook.transferOwnership(STRANGER);
         vm.stopPrank();
@@ -291,14 +291,14 @@ contract FadeHookTest is FadeBase {
     function test_setCallerFee_onlyOwnerAndCapped() public {
         uint24 max = hook.MAX_FEE();
         vm.prank(STRANGER);
-        vm.expectRevert(FadeHook.NotOwner.selector);
+        vm.expectRevert(EddaHook.NotOwner.selector);
         hook.setCallerFee(STRANGER, 1);
 
         vm.startPrank(OWNER);
-        vm.expectRevert(FadeHook.BadParams.selector);
+        vm.expectRevert(EddaHook.BadParams.selector);
         hook.setCallerFee(STRANGER, max + 1);
         vm.expectEmit(address(hook));
-        emit FadeHook.CallerFeeSet(STRANGER, max);
+        emit EddaHook.CallerFeeSet(STRANGER, max);
         hook.setCallerFee(STRANGER, max);
         assertEq(hook.callerFee(STRANGER), max);
         hook.setCallerFee(STRANGER, 0);
@@ -306,7 +306,7 @@ contract FadeHookTest is FadeBase {
         assertEq(hook.callerFee(STRANGER), 0);
     }
 
-    // address FadeDeployer gives the hook for a salt
+    // address EddaDeployer gives the hook for a salt
     function _create2(address deployer, bytes32 salt, bytes32 initHash) private pure returns (address a) {
         assembly ("memory-safe") {
             let p := mload(0x40)
@@ -320,8 +320,8 @@ contract FadeHookTest is FadeBase {
 
     // same deployer + salt = same address, whatever the params
     function test_deployer_addressIgnoresParameters() public {
-        FadeDeployer deployer = new FadeDeployer();
-        bytes32 initHash = keccak256(type(FadeHook).creationCode);
+        EddaDeployer deployer = new EddaDeployer();
+        bytes32 initHash = keccak256(type(EddaHook).creationCode);
         bytes32 salt;
         address predicted;
         for (uint256 i;; ++i) {
@@ -333,17 +333,17 @@ contract FadeHookTest is FadeBase {
 
         // somebody else cannot use the salt
         vm.prank(STRANGER);
-        vm.expectRevert(FadeDeployer.SaltNotOwned.selector);
+        vm.expectRevert(EddaDeployer.SaltNotOwned.selector);
         deployer.deploy(salt, manager, STRANGER);
 
         // params that would burn the address are refused
-        vm.expectRevert(FadeDeployer.BadParameters.selector);
+        vm.expectRevert(EddaDeployer.BadParameters.selector);
         deployer.deploy(salt, manager, address(0));
-        vm.expectRevert(FadeDeployer.BadParameters.selector);
+        vm.expectRevert(EddaDeployer.BadParameters.selector);
         deployer.deploy(salt, IPoolManager(address(0xdead)), OWNER);
 
         uint256 snapshot = vm.snapshotState();
-        FadeHook a = deployer.deploy(salt, manager, OWNER);
+        EddaHook a = deployer.deploy(salt, manager, OWNER);
         assertEq(address(a), predicted);
         assertEq(address(a.poolManager()), address(manager));
         assertEq(a.owner(), OWNER);
@@ -351,7 +351,7 @@ contract FadeHookTest is FadeBase {
         assertEq(updater, address(0), "no updater until the owner sets one");
 
         vm.revertToState(snapshot);
-        FadeHook b = deployer.deploy(salt, IPoolManager(address(router)), STRANGER);
+        EddaHook b = deployer.deploy(salt, IPoolManager(address(router)), STRANGER);
         assertEq(address(b), predicted, "address must not depend on the parameters");
         assertEq(b.owner(), STRANGER);
     }

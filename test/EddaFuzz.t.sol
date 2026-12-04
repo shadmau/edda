@@ -7,12 +7,12 @@ import {TickMath} from "v4-core/src/libraries/TickMath.sol";
 import {BalanceDelta} from "v4-core/src/types/BalanceDelta.sol";
 import {PoolKey} from "v4-core/src/types/PoolKey.sol";
 
-import {FadeHook} from "../src/FadeHook.sol";
-import {FadeLiquidity} from "../src/FadeLiquidity.sol";
-import {FadeBase} from "./FadeBase.sol";
+import {EddaHook} from "../src/EddaHook.sol";
+import {EddaLiquidity} from "../src/EddaLiquidity.sol";
+import {EddaBase} from "./EddaBase.sol";
 
 // fuzz tests of the fee rule, checked on what the PoolManager actually moved
-abstract contract FuzzTests is FadeBase {
+abstract contract FuzzTests is EddaBase {
     struct Scenario {
         uint256 spacingIndex;
         int256 mid1;
@@ -133,7 +133,7 @@ abstract contract FuzzTests is FadeBase {
 
     function _run(Scenario memory s) private {
         // start from empty pools
-        FadeLiquidity.Move[] memory moves = new FadeLiquidity.Move[](2);
+        EddaLiquidity.Move[] memory moves = new EddaLiquidity.Move[](2);
         moves[0] = _sellMove(0);
         moves[1] = _buyMove(0);
         vm.prank(KEEPER);
@@ -145,14 +145,14 @@ abstract contract FuzzTests is FadeBase {
         PoolKey memory key = sellKey;
         key.tickSpacing = spacing;
         uint32 pool = SELL_POOL;
-        FadeLiquidity.Move[] memory one = new FadeLiquidity.Move[](1);
+        EddaLiquidity.Move[] memory one = new EddaLiquidity.Move[](1);
         int24 edge;
         if (s.sellSide) {
             edge = _floor(baseTick - int24(int256(s.park)), spacing);
-            one[0] = FadeLiquidity.Move(0, edge, edge + spacing, inv0, 0);
+            one[0] = EddaLiquidity.Move(0, edge, edge + spacing, inv0, 0);
         } else {
             edge = _floor(baseTick + int24(int256(s.park)), spacing) + spacing;
-            one[0] = FadeLiquidity.Move(0, edge - spacing, edge, 0, inv1);
+            one[0] = EddaLiquidity.Move(0, edge - spacing, edge, 0, inv1);
         }
         if (spacing != 1) {
             vm.prank(OWNER);
@@ -207,7 +207,7 @@ abstract contract FuzzTests is FadeBase {
         uint32 age,
         bool placed
     ) public {
-        FadeHook.Feed memory feed = FadeHook.Feed(sqrtBase, wordIndex, uint8(bound(shift, 0, 198)));
+        EddaHook.Feed memory feed = EddaHook.Feed(sqrtBase, wordIndex, uint8(bound(shift, 0, 198)));
         vm.prank(OWNER);
         hook.setFeed(c0, c1, feed);
         assertTrue(_update(UPDATER0, abi.encodePacked(uint8(0), bytes32(word0), wordIndex, bytes32(wordN))));

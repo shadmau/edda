@@ -18,13 +18,13 @@ import {PoolId, PoolIdLibrary} from "v4-core/src/types/PoolId.sol";
 import {PoolKey} from "v4-core/src/types/PoolKey.sol";
 import {SwapParams} from "v4-core/src/types/PoolOperation.sol";
 
-import {FadeHook} from "../src/FadeHook.sol";
-import {FadeLiquidity} from "../src/FadeLiquidity.sol";
+import {EddaHook} from "../src/EddaHook.sol";
+import {EddaLiquidity} from "../src/EddaLiquidity.sol";
 import {TestRouter} from "./utils/TestRouter.sol";
 
 // base setup for the tests: token (18 dec) vs dollar (6 dec) at 149.73
 // two pools, one sells currency0, one buys it
-abstract contract FadeBase is Test {
+abstract contract EddaBase is Test {
     using PoolIdLibrary for PoolKey;
     using StateLibrary for IPoolManager;
 
@@ -45,8 +45,8 @@ abstract contract FadeBase is Test {
     int24 internal constant PARK_TICKS = 513;
 
     IPoolManager internal manager;
-    FadeHook internal hook;
-    FadeLiquidity internal liq;
+    EddaHook internal hook;
+    EddaLiquidity internal liq;
     TestRouter internal router;
     MockERC20 internal token;
     MockERC20 internal usd;
@@ -94,10 +94,10 @@ abstract contract FadeBase is Test {
         sqrtBase = uint160(FixedPointMathLib.sqrt(FullMath.mulDiv(num, 1 << 192, den)));
         baseTick = TickMath.getTickAtSqrtPrice(sqrtBase);
 
-        hook = FadeHook(address(uint160(0x4444) << 144 | HOOK_FLAGS));
+        hook = EddaHook(address(uint160(0x4444) << 144 | HOOK_FLAGS));
         // hook constructor asks its deployer for the params, here that's this test
-        deployCodeTo("FadeHook.sol:FadeHook", address(hook));
-        liq = new FadeLiquidity(manager, hook, OWNER);
+        deployCodeTo("EddaHook.sol:EddaHook", address(hook));
+        liq = new EddaLiquidity(manager, hook, OWNER);
 
         vm.startPrank(OWNER);
         hook.setLiquidityManager(address(liq), true);
@@ -131,13 +131,13 @@ abstract contract FadeBase is Test {
         _place();
     }
 
-    // IFadeDeployer callback
+    // IEddaDeployer callback
     function parameters() external view returns (IPoolManager, address) {
         return (manager, OWNER);
     }
 
-    function _feed(uint160 sqrtBaseX96) internal pure returns (FadeHook.Feed memory) {
-        return FadeHook.Feed({sqrtBaseX96: sqrtBaseX96, word: 0, shift: 0});
+    function _feed(uint160 sqrtBaseX96) internal pure returns (EddaHook.Feed memory) {
+        return EddaHook.Feed({sqrtBaseX96: sqrtBaseX96, word: 0, shift: 0});
     }
 
     function _mint(Currency currency, address to, uint256 amount) internal {
@@ -164,21 +164,21 @@ abstract contract FadeBase is Test {
 
     // default single-tick positions, pool price just inside the range
     function _place() internal {
-        FadeLiquidity.Move[] memory moves = new FadeLiquidity.Move[](2);
+        EddaLiquidity.Move[] memory moves = new EddaLiquidity.Move[](2);
         moves[0] = _sellMove(inv0);
         moves[1] = _buyMove(inv1);
         vm.prank(KEEPER);
         liq.rebalance(moves);
     }
 
-    function _sellMove(uint128 amount0) internal view returns (FadeLiquidity.Move memory) {
-        return FadeLiquidity.Move({
+    function _sellMove(uint128 amount0) internal view returns (EddaLiquidity.Move memory) {
+        return EddaLiquidity.Move({
             pool: SELL_POOL, tickLower: sellLower, tickUpper: sellLower + 1, amount0: amount0, amount1: 0
         });
     }
 
-    function _buyMove(uint128 amount1) internal view returns (FadeLiquidity.Move memory) {
-        return FadeLiquidity.Move({
+    function _buyMove(uint128 amount1) internal view returns (EddaLiquidity.Move memory) {
+        return EddaLiquidity.Move({
             pool: BUY_POOL, tickLower: buyUpper - 2, tickUpper: buyUpper, amount0: 0, amount1: amount1
         });
     }

@@ -11,8 +11,8 @@ import {Currency} from "v4-core/src/types/Currency.sol";
 import {PoolKey} from "v4-core/src/types/PoolKey.sol";
 import {ModifyLiquidityParams, SwapParams} from "v4-core/src/types/PoolOperation.sol";
 
-import {FadeLiquidity} from "../src/FadeLiquidity.sol";
-import {FadeBase} from "./FadeBase.sol";
+import {EddaLiquidity} from "../src/EddaLiquidity.sol";
+import {EddaBase} from "./EddaBase.sol";
 
 struct Shift {
     PoolKey key;
@@ -67,7 +67,7 @@ contract NoHookMover is IUnlockCallback {
 }
 
 // gas numbers are whole transactions
-contract FadeGasTest is FadeBase {
+contract EddaGasTest is EddaBase {
     function _tokenIsCurrency0() internal pure override returns (bool) {
         return true;
     }
@@ -77,13 +77,13 @@ contract FadeGasTest is FadeBase {
         router.swap(sellKey, SwapParams(false, -int256(uint256(inv1 / 2)), TickMath.MAX_SQRT_PRICE - 1));
         emit log_named_uint("swap inside the tick (test router), transaction gas", vm.lastFrameGas().gasTotalUsed);
 
-        FadeLiquidity.Move[] memory moves = new FadeLiquidity.Move[](1);
+        EddaLiquidity.Move[] memory moves = new EddaLiquidity.Move[](1);
         moves[0] = _sellMove(inv0);
         vm.prank(KEEPER);
         liq.rebalance(moves);
         emit log_named_uint("rebalance one pool (remove, reset price, add)", vm.lastFrameGas().gasTotalUsed);
 
-        moves = new FadeLiquidity.Move[](2);
+        moves = new EddaLiquidity.Move[](2);
         moves[0] = _sellMove(inv0);
         moves[1] = _buyMove(inv1);
         vm.prank(KEEPER);
