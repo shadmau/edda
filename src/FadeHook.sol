@@ -27,8 +27,9 @@ interface IFadeDeployer {
 ///      Liquidity stays in v4 positions. The pool price is where it is parked, not the quote.
 ///      Example: pool price 100, bid 99.5. A seller pays a 0.5 % fee and receives 99.5.
 ///      Liquidity to sell sits below the ask and liquidity to buy sits above the bid.
-///      A new quote is one storage write for up to 9 pairs, about 27k gas per transaction. Without the
-///      hook it would mean removing and re-adding liquidity in every pool, roughly 1.2M gas for 9 pairs.
+///      A new quote is one storage write for up to 9 pairs, about 27k gas per transaction, so the quote
+///      can stay on the market price. Without the hook it would mean removing and re-adding liquidity in
+///      every pool, roughly 1.2M gas for 9 pairs.
 ///
 ///      Prices live in packed 256-bit words. Every address writes only into its own bank of 256 words;
 ///      the hook reads the bank of `params.updater`. An update is raw calldata, `[1 byte word index]
@@ -197,6 +198,8 @@ contract FadeHook {
         return IHooks.beforeAddLiquidity.selector;
     }
 
+    /// @dev Reads only the pool price, the block time and this contract's storage.
+    ///      No external calls besides the PoolManager, no tx.origin, gas price or hookData.
     function beforeSwap(address sender, PoolKey calldata key, SwapParams calldata p, bytes calldata)
         external
         view
